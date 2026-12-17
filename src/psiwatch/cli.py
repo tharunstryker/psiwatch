@@ -47,6 +47,7 @@ def _summary_command(args):
             psi_threshold=args.psi_threshold,
             text_columns=_parse_list(getattr(args, "text_columns", None)),
             detect_text=not getattr(args, "no_text_detect", False),
+            model=getattr(args, "algo", None),
         )
     except (FileNotFoundError, ValueError) as e:
         print(f"\n  ERROR: {e}")
@@ -206,6 +207,11 @@ Examples:
         p.add_argument("--no-text-detect", action="store_true", default=False,
                        help="Disable free-text auto-detection (pre-0.15 behaviour)")
         p.add_argument("--psi-threshold", type=float, default=None, metavar="FLOAT")
+        p.add_argument("--algo", default=None,
+                       choices=["linear", "logistic", "tree", "svm", "knn"],
+                       help="Add checks for how this kind of model breaks: linear/"
+                            "logistic (extrapolation), tree (value-band crossings), "
+                            "svm (scale), knn (neighbour distance)")
         p.add_argument("--fail-on-drift", action="store_true", default=False,
                        help="Exit code 1 if drift detected")
         p.add_argument("--silent", action="store_true", default=False,
@@ -442,6 +448,8 @@ Examples:
         try:
             if getattr(args, "thresholds_file", None):
                 from .adapt import compare_with_learned_thresholds
+                if getattr(args, "algo", None):
+                    print("  Note: --algo is ignored together with --thresholds-file.")
                 result = compare_with_learned_thresholds(
                     args.old, args.new, args.thresholds_file,
                     columns=_parse_list(args.columns),
@@ -471,6 +479,7 @@ Examples:
                     embed_chart=getattr(args, "embed_chart", False),
                     text_columns=_parse_list(getattr(args, "text_columns", None)),
                     detect_text=not getattr(args, "no_text_detect", False),
+                    model=getattr(args, "algo", None),
                 )
 
             if fmt and fmt != "terminal" and output_path and not args.output:

@@ -286,12 +286,17 @@ class Guard:
             True) so serving never waits. Use False for deterministic tests.
         columns / ignore_columns: restrict which baseline columns are watched.
         name: label used in alerts (default: the baseline's model file name).
+        model: "linear", "logistic", "tree", "svm", "knn" (or a fitted
+            estimator) — adds the per-column checks for how that kind of model
+            breaks (see modelaware.py). KNN's neighbour-distance check needs raw
+            rows, so Guard only runs its scale check.
     """
 
     def __init__(self, baseline, features=None, window=1000, min_samples=100,
                  check_every=100, alert_on="HIGH", thresholds=None,
                  webhook=None, on_drift=None, cooldown=3600, sample=1.0,
-                 background=True, columns=None, ignore_columns=None, name=None):
+                 background=True, columns=None, ignore_columns=None, name=None,
+                 model=None):
         from .locker import read_lock, _lock_to_summaries
 
         if alert_on not in _ALERT_RANK:
@@ -317,6 +322,8 @@ class Guard:
         if not summaries:
             raise ValueError("The baseline has no columns to watch.")
 
+        from .modelaware import resolve_family
+        self._family = resolve_family(model)
         self.name = label
         self._summaries = summaries
         self._known = set(summaries)
@@ -420,8 +427,13 @@ class Guard:
             for c, v in row.items():
                 cols[c].append(v)
         t = _build_thresholds(psi_threshold=None, thresholds=self._thresholds)
-        return analyze({}, cols, thresholds=t, baseline_summaries=self._summaries,
-                       column_thresholds=self._noise_margins(cols, t))
+        result = analyze({}, cols, thresholds=t, baseline_summaries=self._summaries,
+                         column_thresholds=self._noise_margins(cols, t))
+        if self._family:
+            from .modelaware import apply_model_checks
+            result = apply_model_checks(result, self._family, cols,
+                                        summaries=self._summaries)
+        return result
 
     def _noise_margins(self, cols, t):
         """

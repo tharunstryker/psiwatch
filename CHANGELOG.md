@@ -2,6 +2,18 @@
 
 All notable changes to psiwatch, newest first. Installed psiwatch shows the highlights of your version with `psiwatch version`.
 
+## v0.16.2
+- **Added: model-aware drift checks.** Different models break in different ways, so `compare()`, `analyze()`, `compare_data()` and `Guard` take `model=` (`"linear"`, `"logistic"`, `"tree"`, `"svm"`, `"knn"`, common aliases such as `"random_forest"` or `"svc"`, or a fitted estimator whose class name picks the family; nothing is imported). New module `psiwatch.modelaware`.
+  - **linear / logistic:** share of new rows outside the training range (extrapolation). Logistic can also check predicted probabilities with `scores=(old_scores, new_scores)` and `decision_threshold=`: PSI of the scores and the shift in the share flagged positive.
+  - **tree:** share of rows that moved to a different value band (total variation distance over the baseline's 10 histogram bands, minus the expected sampling noise).
+  - **svm:** spread ratio (new std / baseline std, either direction) and out-of-range share.
+  - **knn:** distance from each new row to its nearest training row compared with how far training rows are from each other (standardised, sampled so it stays fast), plus a note when every prediction would re-scan more than 100,000 training rows. This catches new *combinations* of familiar values that per-column checks cannot see (see `docs/examples/model_aware.py`: plain check 100/100, knn 50/100).
+- The checks only ever **raise** a column's severity (reasons are tagged like `[linear] ...`), never lower it, and the health score is recomputed. Dataset-level findings (logistic scores, knn distance) lower the health score directly and appear in `result["model"]["findings"]` and the warnings. Numeric columns only; categorical and text columns are unchanged.
+- **Guard:** `Guard(..., model="svm")` runs the per-column checks from the baseline fingerprint. KNN's neighbour-distance check needs raw rows, so a Guard runs only its scale check.
+- **CLI:** `psiwatch compare old.csv new.csv --algo knn` (also `summary`). Named `--algo` because `--model` already means the model file in `lock` / `check`. Ignored with `--thresholds-file`.
+- Healthy data stays quiet: property tests run 15 seeds per family with no findings, and Guard traffic stays at zero alerts.
+- Tests: +31 in `tests/test_modelaware.py`. Docs: README "Model-aware drift" section and `docs/examples/model_aware.py`.
+
 ## v0.16.1
 - **Fixed: constant baseline columns were invisible to a Guard or lock.** When a baseline column never varied (always `0`, always one value), mean/std shift are undefined and a locked baseline's histogram has no width, so a Guard or `psiwatch check` reported no drift even when every new value was `1,000,000`. `analyze_numeric` now measures the share of new values that differ from the constant: above 5% is MEDIUM, above 20% is HIGH (thresholds `constant_change_medium` / `constant_change_high`). The result carries `baseline_constant` and `constant_changed_share` in its metrics.
 - **Fixed: chi-square exploded when a new category appeared.** Categories absent from the baseline had a 1e-6 expected share, so one new category at 18% produced a chi-square around 41,000. Unseen categories are now left out of the statistic; they are still reported as "New categories found" and through PSI.

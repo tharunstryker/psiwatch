@@ -50,6 +50,11 @@ psiwatch — Dataset drift detection library.
     # In a test suite: raises AssertionError listing the drifted columns
     psiwatch.assert_no_drift("train.csv", "latest.csv")
 
+    # Model-aware: flag the drift THIS kind of model is sensitive to
+    # ("linear", "logistic", "tree", "svm", "knn", or a fitted estimator)
+    psiwatch.compare("train.csv", "new.csv", model="knn")
+    psiwatch.compare(old, new, model="logistic", scores=(old_probs, new_probs))
+
     # Free-text columns (chatbot messages, reviews, tickets) are auto-detected
     # and analysed for vocabulary, language/script, length and structure drift.
     # Force or disable detection explicitly:
@@ -74,7 +79,7 @@ from .analyzer import analyze as _analyze
 from .reporter import output_report
 from .updater import check_for_update
 
-__version__ = "0.16.1"
+__version__ = "0.16.2"
 __all__ = [
     "compare", "compare_data", "compare_columns", "analyze",
     "DriftDetected", "save_lock", "load_lock", "lock_info",
@@ -112,6 +117,15 @@ def _build_thresholds(psi_threshold=None, thresholds=None):
     return merged if merged else None
 
 
+def _with_model(result, model, baseline, current, scores, decision_threshold):
+    """Layer model-aware checks (see modelaware.py) onto an analyze() result."""
+    if model is None:
+        return result
+    from .modelaware import apply_model_checks
+    return apply_model_checks(result, model, current, old_cols=baseline,
+                              scores=scores, decision_threshold=decision_threshold)
+
+
 # ─── Source label ─────────────────────────────────────────────────────────────
 
 def _source_label(old, new):
@@ -137,7 +151,8 @@ def _source_label(old, new):
 def compare(old, new, output=None, columns=None, ignore_columns=None,
             psi_threshold=None, thresholds=None, fail_on_drift=False,
             silent_update=False, silent_save=False, embed_chart=False,
-            text_columns=None, detect_text=True):
+            text_columns=None, detect_text=True, model=None, scores=None,
+            decision_threshold=0.5):
     """
     Compare two datasets and print or save a drift report.
 
@@ -162,9 +177,17 @@ def compare(old, new, output=None, columns=None, ignore_columns=None,
             free text (vocabulary / script / length / structure drift)
         detect_text: auto-detect free-text columns (default True). False
             restores pre-0.15 behaviour (text treated as categorical).
+        model: optional — "linear", "logistic", "tree", "svm", "knn" (or a
+            fitted estimator). Adds checks for how THAT kind of model breaks
+            (extrapolation, scale, value-band crossings, neighbour distance).
+            Can only raise severities, never lower them. See modelaware.py.
+        scores: (old_scores, new_scores) predicted probabilities — with
+            model="logistic", also checks score drift and flag-rate shift.
+        decision_threshold: probability cut-off used for the flag-rate check.
 
     Returns:
         dict — keys: 'columns', 'health_score', 'warnings', 'summary'
+        (plus 'model' when model= is given)
     """
     baseline = resolve_input(old)
     current = resolve_input(new)
@@ -172,6 +195,7 @@ def compare(old, new, output=None, columns=None, ignore_columns=None,
     result = _analyze(baseline, current, columns=columns,
                       ignore_columns=ignore_columns, thresholds=t,
                       text_columns=text_columns, detect_text=detect_text)
+    result = _with_model(result, model, baseline, current, scores, decision_threshold)
     source_info = _source_label(old, new)
 
     chart_bytes = None
@@ -194,12 +218,14 @@ def compare(old, new, output=None, columns=None, ignore_columns=None,
 
 def compare_data(old_data, new_data, output=None, columns=None,
                  ignore_columns=None, psi_threshold=None, thresholds=None,
-                 fail_on_drift=False, text_columns=None, detect_text=True):
+                 fail_on_drift=False, text_columns=None, detect_text=True,
+                 model=None, scores=None, decision_threshold=0.5):
     """Compare dicts, lists of dicts, or DataFrames. Alias for compare()."""
     return compare(old_data, new_data, output=output, columns=columns,
                    ignore_columns=ignore_columns, psi_threshold=psi_threshold,
                    thresholds=thresholds, fail_on_drift=fail_on_drift,
-                   text_columns=text_columns, detect_text=detect_text)
+                   text_columns=text_columns, detect_text=detect_text,
+                   model=model, scores=scores, decision_threshold=decision_threshold)
 
 
 def compare_columns(old_list, new_list, name="column", output=None,
@@ -227,9 +253,12 @@ def compare_columns(old_list, new_list, name="column", output=None,
 
 def analyze(old, new, columns=None, ignore_columns=None,
             psi_threshold=None, thresholds=None,
-            text_columns=None, detect_text=True):
+            text_columns=None, detect_text=True, model=None, scores=None,
+            decision_threshold=0.5):
     """
     Run drift analysis — returns raw result dict, no output, no side effects.
+
+    model / scores / decision_threshold: model-aware checks, same as compare().
 
     Returns dict with:
         'columns'      — per-column analysis
@@ -241,9 +270,10 @@ def analyze(old, new, columns=None, ignore_columns=None,
     baseline = resolve_input(old)
     current = resolve_input(new)
     t = _build_thresholds(psi_threshold=psi_threshold, thresholds=thresholds)
-    return _analyze(baseline, current, columns=columns,
-                    ignore_columns=ignore_columns, thresholds=t,
-                    text_columns=text_columns, detect_text=detect_text)
+    result = _analyze(baseline, current, columns=columns,
+                      ignore_columns=ignore_columns, thresholds=t,
+                      text_columns=text_columns, detect_text=detect_text)
+    return _with_model(result, model, baseline, current, scores, decision_threshold)
 
 
 # ─── Test helper ──────────────────────────────────────────────────────────────

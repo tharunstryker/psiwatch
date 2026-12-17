@@ -10,6 +10,18 @@ test fails if the current version is missing from either.
 CHANGELOG_URL = "https://github.com/tharunstryker/psiwatch/blob/main/CHANGELOG.md"
 
 NOTES = {
+    "0.16.2": {
+        "title": "Model-aware drift checks",
+        "items": [
+            "compare/analyze/Guard accept model='linear' | 'logistic' | 'tree' | 'svm' | 'knn' "
+            "(or a fitted estimator) and add the checks that kind of model is sensitive to.",
+            "linear/logistic flag rows outside the training range; logistic can also watch "
+            "predicted-probability drift with scores=(old, new).",
+            "tree flags rows crossing value bands; svm flags scale changes; knn flags new rows "
+            "that sit far from every training row.",
+            "CLI: psiwatch compare train.csv new.csv --algo knn. Checks only raise severity, never lower it.",
+        ],
+    },
     "0.16.1": {
         "title": "Fixes, and a drift check for your tests",
         "items": [

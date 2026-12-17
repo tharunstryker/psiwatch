@@ -140,6 +140,10 @@ psiwatch compare samples/train.csv samples/new.csv
 
 ## What's New
 
+### 0.16.2 — model-aware drift checks
+
+Pass `model="linear" | "logistic" | "tree" | "svm" | "knn"` to `compare()`, `analyze()` or `Guard` (CLI: `--algo`) to add the checks that kind of model is sensitive to. They only ever raise a severity. See [Model-aware drift](#model-aware-drift).
+
 ### 0.16.1 — fixes
 
 - **Fixed: a column that never varied was invisible to a Guard or lock.** If the baseline column was constant (always `0`, always `"free"`-tier `1`…), a Guard or `psiwatch check` could not see it jump to `1,000,000`. It now reports how much of the new data differs from the constant.
@@ -417,6 +421,27 @@ Not using a decorator? Call `guard.observe(row)` anywhere (a dict, list of dicts
 - **It watches inputs, not outputs.** It tells you the data changed, not that accuracy dropped; you still need labels for that.
 - **Missing values** (`None`/NaN) are skipped, like NaN in a DataFrame baseline.
 - For text columns the baseline stores word counts for the top 1,000 words (see Text Drift), so don't commit it to a public repo if your text is sensitive.
+
+### Model-aware drift
+
+Different models break in different ways, so psiwatch can add the checks that matter for yours. Pass `model=` (a family name, or a fitted estimator — nothing is imported):
+
+```python
+psiwatch.compare("train.csv", "new.csv", model="knn")
+psiwatch.compare(old, new, model="logistic", scores=(old_probs, new_probs))
+guard = psiwatch.Guard.from_model("model.joblib", model="linear")
+# CLI: psiwatch compare train.csv new.csv --algo tree
+```
+
+| `model=` | What breaks | Extra check |
+|---|---|---|
+| `"linear"` | The line extrapolates blindly | Share of rows outside the training range |
+| `"logistic"` | Same, and the output probabilities move | Out-of-range, plus (with `scores=`) PSI of predicted probabilities and shift in the share flagged |
+| `"tree"` | Rows cross split regions | Share of rows that moved to a different value band (noise-corrected) |
+| `"svm"` | Scale and distance to the margin | Spread ratio and out-of-range share |
+| `"knn"` | Neighbours stop being near | Distance to the nearest training row vs. normal; a note when every prediction re-scans a huge training set |
+
+These checks only ever *raise* a severity, never lower one, and healthy data stays quiet. They apply to numeric columns; KNN's neighbour check needs raw baseline rows, so a `Guard` runs only its scale check. A runnable demo is in [`docs/examples/model_aware.py`](docs/examples/model_aware.py).
 
 ### Use it in your tests
 
