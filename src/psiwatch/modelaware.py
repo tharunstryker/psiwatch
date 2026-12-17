@@ -79,6 +79,8 @@ KNN_SCAN_NOTE_ROWS = 100_000      # above this, mention prediction-time scan cos
 _KNN_BASE_CAP = 800               # sampling caps keep KNN checks fast on a phone
 _KNN_NEW_CAP = 300
 _KNN_SELF_CAP = 300
+_KNN_MIN_BASE = 20               # below this, neighbour distances are meaningless
+_KNN_MIN_NEW = 10
 _RANK = {"PASS": 0, "UNKNOWN": 0, "MEDIUM": 1, "HIGH": 2}
 
 
@@ -284,9 +286,16 @@ def knn_checks(old_cols, new_cols, columns, thresholds=None, seed=0):
         return rows
 
     if len(cols) < 1:
+        notes.append("KNN neighbour-distance check skipped: no numeric columns "
+                     "to measure distance on.")
         return [], notes
     base, new = to_rows(old_cols), to_rows(new_cols)
-    if len(base) < 20 or len(new) < 10:
+    if len(base) < _KNN_MIN_BASE or len(new) < _KNN_MIN_NEW:
+        notes.append(
+            f"KNN neighbour-distance check skipped: it needs at least "
+            f"{_KNN_MIN_BASE} baseline and {_KNN_MIN_NEW} new rows that are numeric in "
+            f"every numeric column (found {len(base)} and {len(new)}). "
+            f"The per-column scale check still ran.")
         return [], notes
 
     rnd = random.Random(seed)
@@ -389,6 +398,10 @@ def apply_model_checks(result, family, new_cols, summaries=None, old_cols=None,
         else:
             notes.append("KNN neighbour-distance check needs raw baseline rows; "
                          "skipped (scale checks still ran).")
+
+    if notes:
+        result["warnings"] = list(result.get("warnings", [])) + [
+            f"[{family}] {n}" for n in notes]
 
     if dataset_findings:
         worst = max(dataset_findings, key=lambda f: _RANK[f["severity"]])

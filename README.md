@@ -140,6 +140,10 @@ psiwatch compare samples/train.csv samples/new.csv
 
 ## What's New
 
+### 0.16.3 — model-aware checks say when they skip
+
+`model="knn"` now reports in the warnings when its neighbour-distance check is skipped (needs at least 20 baseline and 10 new numeric rows), instead of staying silent.
+
 ### 0.16.2 — model-aware drift checks
 
 Pass `model="linear" | "logistic" | "tree" | "svm" | "knn"` to `compare()`, `analyze()` or `Guard` (CLI: `--algo`) to add the checks that kind of model is sensitive to. They only ever raise a severity. See [Model-aware drift](#model-aware-drift).

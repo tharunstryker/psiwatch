@@ -10,6 +10,16 @@ test fails if the current version is missing from either.
 CHANGELOG_URL = "https://github.com/tharunstryker/psiwatch/blob/main/CHANGELOG.md"
 
 NOTES = {
+    "0.16.3": {
+        "title": "Model-aware checks say when they skip",
+        "items": [
+            "model='knn' now tells you in the report when the neighbour-distance check "
+            "is skipped (it needs at least 20 baseline and 10 new numeric rows) instead of "
+            "staying silent.",
+            "Model-aware notes (skipped checks, ignored scores=, large KNN training sets) "
+            "now appear in the report's warnings.",
+        ],
+    },
     "0.16.2": {
         "title": "Model-aware drift checks",
         "items": [

@@ -2,6 +2,11 @@
 
 All notable changes to psiwatch, newest first. Installed psiwatch shows the highlights of your version with `psiwatch version`.
 
+## v0.16.3
+- **Fixed: `model="knn"` skipped its neighbour-distance check silently on small data.** The check needs at least 20 baseline and 10 new rows that are numeric in every numeric column; with fewer (or no numeric columns) it did nothing and the report gave no hint, so a short file looked like "KNN checked, nothing found". The report now says it was skipped and why.
+- **Changed:** notes from the model-aware checks (a skipped check, `scores=` ignored for a non-logistic model, the large-training-set scan-cost note for KNN) are now added to the result's `warnings`, so they show in terminal, HTML and JSON reports. They were previously only in `result["model"]["notes"]`.
+- Tests: +3.
+
 ## v0.16.2
 - **Added: model-aware drift checks.** Different models break in different ways, so `compare()`, `analyze()`, `compare_data()` and `Guard` take `model=` (`"linear"`, `"logistic"`, `"tree"`, `"svm"`, `"knn"`, common aliases such as `"random_forest"` or `"svc"`, or a fitted estimator whose class name picks the family; nothing is imported). New module `psiwatch.modelaware`.
   - **linear / logistic:** share of new rows outside the training range (extrapolation). Logistic can also check predicted probabilities with `scores=(old_scores, new_scores)` and `decision_threshold=`: PSI of the scores and the shift in the share flagged positive.

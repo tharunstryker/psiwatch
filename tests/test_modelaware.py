@@ -205,3 +205,28 @@ def test_guard_healthy_traffic_stays_quiet_with_model():
                 g.observe([{"x": v} for v in _gauss(150, 50, 10, 70 + seed)])
                 g.check()
                 assert g.alerts == 0, (family, seed)
+
+
+# ─── skipped checks are reported (0.16.3) ─────────────────────────────────────
+
+def test_knn_small_data_says_it_skipped():
+    old = {"x": [1.0, 2.0, 3.0, 4.0, 5.0] * 2}      # 10 rows: below the minimum
+    new = {"x": [1.0, 2.0, 3.0, 4.0, 5.0] * 2}
+    r = psiwatch.analyze(old, new, model="knn")
+    assert any("neighbour-distance check skipped" in w and "(found 10 and 10)" in w
+               for w in r["warnings"])
+    assert r["model"]["findings"] == []
+
+
+def test_knn_without_numeric_columns_says_it_skipped():
+    old = {"plan": ["a", "b"] * 50}
+    new = {"plan": ["a", "b"] * 50}
+    r = psiwatch.analyze(old, new, model="knn")
+    assert any("no numeric columns" in w for w in r["warnings"])
+
+
+def test_knn_with_enough_data_does_not_warn_about_skipping():
+    old = {"x": _gauss(200, 0, 1, 81)}
+    new = {"x": _gauss(100, 0, 1, 82)}
+    r = psiwatch.analyze(old, new, model="knn")
+    assert not any("skipped" in w for w in r["warnings"])
