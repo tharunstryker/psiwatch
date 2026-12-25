@@ -2,6 +2,9 @@
 
 All notable changes to psiwatch, newest first. Installed psiwatch shows the highlights of your version with `psiwatch version`.
 
+## v0.16.5
+- **Release process:** PyPI releases are now published by GitHub Actions when a GitHub Release is created (`.github/workflows/publish.yml`): tests on Python 3.8-3.13, build, tag/version check, then upload with PyPI Trusted Publishing, so no API token is needed. No functional changes to the library.
+
 ## v0.16.4
 - **Housekeeping:** the author and license name is now **Kairo** (package metadata, `LICENSE`, README, DEVLOG). No functional changes.
 

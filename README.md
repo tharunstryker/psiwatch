@@ -140,6 +140,10 @@ psiwatch compare samples/train.csv samples/new.csv
 
 ## What's New
 
+### 0.16.5 — releases publish from GitHub
+
+PyPI releases are now built and published by GitHub Actions. No functional changes.
+
 ### 0.16.4 — author name updated
 
 Author and license name is now Kairo. No functional changes.

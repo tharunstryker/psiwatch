@@ -10,6 +10,13 @@ test fails if the current version is missing from either.
 CHANGELOG_URL = "https://github.com/tharunstryker/psiwatch/blob/main/CHANGELOG.md"
 
 NOTES = {
+    "0.16.5": {
+        "title": "Releases publish from GitHub",
+        "items": [
+            "PyPI releases are now built and published by GitHub Actions (Trusted Publishing).",
+            "No functional changes.",
+        ],
+    },
     "0.16.4": {
         "title": "Author name updated",
         "items": [

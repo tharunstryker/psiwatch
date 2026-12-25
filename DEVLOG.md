@@ -327,119 +327,71 @@ psiwatch compare old_data.csv new_data.csv
 
 ---
 
-## Publishing to PyPI from Termux
+## Publishing to PyPI (GitHub Releases + Trusted Publishing)
 
-> Standard tools like twine are broken on Termux/Android. Here is what actually works.
+Releases are built and uploaded by GitHub Actions (`.github/workflows/publish.yml`)
+when a GitHub Release is published. PyPI trusts the workflow directly (OpenID
+Connect), so there is **no API token, no `twine`, and no `upload.py`**.
 
-### Step 1 — Create PyPI account
+What the workflow does, in order (each step must pass before the next starts):
 
-Go to https://pypi.org/account/register, create account, verify email.
+1. **test** — `pytest` on Python 3.8 to 3.13
+2. **build** — checks the release tag is `v` + the package version
+   (and that `pyproject.toml` and `__init__.py` agree), builds the sdist and
+   wheel, runs `twine check`
+3. **publish** — uploads `dist/` to PyPI from the `pypi` environment
 
-### Step 2 — Create API token
+### One-time setup
 
-Go to https://pypi.org/manage/account/token, create token, copy it. Starts with `pypi-`.
+**PyPI** (project `psiwatch` → Manage → Publishing → Add a new publisher → GitHub):
 
-### Step 3 — Save token to file
+| Field | Value |
+|---|---|
+| Owner | `tharunstryker` |
+| Repository name | `psiwatch` |
+| Workflow name | `publish.yml` |
+| Environment name | `pypi` |
 
-```bash
-nano ~/token.txt
-# paste your token
-# Ctrl+X → Y → Enter
-```
+**GitHub:** nothing to configure. The first run creates the `pypi`
+environment automatically. Optionally add required reviewers under
+Settings → Environments → pypi to approve each upload by hand.
 
-### Step 4 — Install build tools
+The push token (if you push from the command line) needs the `workflow`
+scope (classic token) or the Workflows read/write permission (fine-grained
+token), because the first push adds a file under `.github/workflows/`.
 
-```bash
-pip install build --no-build-isolation --break-system-packages
-pip install requests --break-system-packages
-```
+### Releasing a new version
 
-### Step 5 — Build the package
+1. Bump the version in **two** places: `pyproject.toml` and
+   `src/psiwatch/__init__.py`.
+2. Add a `## vX.Y.Z` entry at the top of `CHANGELOG.md` and a matching entry in
+   `src/psiwatch/whatsnew.py` (`tests/test_changelog.py` enforces this).
+3. Run the tests: `PYTHONPATH=src python -m pytest -q`.
+4. Commit and push to `main`.
+5. On GitHub: Releases → Draft a new release → create the tag `vX.Y.Z`
+   (exactly `v` + the version) on `main` → Publish release.
+6. Watch the Actions tab. When the three jobs are green the version is on
+   PyPI within a minute: https://pypi.org/project/psiwatch/
 
-```bash
-cd ~/psiwatch
-python -m build
-```
-
-### Step 6 — Create upload script
-
-Standard `twine` is broken on Termux. Use this custom upload script instead:
-
-```bash
-cat > ~/upload.py << 'UPLOADEOF'
-import requests, os, hashlib
-
-token = open(os.path.expanduser('~/token.txt')).read().strip()
-readme = open(os.path.expanduser('~/psiwatch/README.md')).read()
-VERSION = '0.10.0'  # bump this every upload
-
-for fname in os.listdir('/data/data/com.termux/files/home/psiwatch/dist/'):
-    if not fname.endswith(('.whl', '.tar.gz')):
-        continue
-    fpath = f'/data/data/com.termux/files/home/psiwatch/dist/{fname}'
-    with open(fpath, 'rb') as f:
-        data = f.read()
-    md5 = hashlib.md5(data).hexdigest()
-    r = requests.post(
-        'https://upload.pypi.org/legacy/',
-        auth=('__token__', token),
-        files={'content': (fname, data, 'application/octet-stream')},
-        data={
-            ':action': 'file_upload',
-            'protocol_version': '1',
-            'name': 'psiwatch',
-            'version': VERSION,
-            'metadata_version': '2.1',
-            'filetype': 'sdist' if fname.endswith('.tar.gz') else 'bdist_wheel',
-            'pyversion': 'source' if fname.endswith('.tar.gz') else 'py3',
-            'md5_digest': md5,
-            'description': readme,
-            'description_content_type': 'text/markdown',
-            'summary': 'Dataset drift detection for ML pipelines.',
-        }
-    )
-    print(fname, r.status_code, r.text[:200])
-UPLOADEOF
-```
-
-### Step 7 — Upload
+Or with the GitHub CLI:
 
 ```bash
-python3 ~/upload.py
+gh release create vX.Y.Z --target main --title vX.Y.Z --notes-file notes.md
 ```
 
-### Step 8 — Verify
+### If something fails
 
-```bash
-pip install psiwatch
-psiwatch compare samples/train.csv samples/new.csv
-```
+| Symptom | Cause / fix |
+|---|---|
+| `test` fails | Fix the code, push, then delete the release and tag and publish again. Nothing was uploaded. |
+| `release tag 'vX' does not match package version` | Tag and version differ. Delete the release and tag, fix the version or tag name, release again. |
+| `File already exists` on upload | PyPI never accepts a version twice. Bump to a new version and release again. |
+| `invalid-publisher` / "no trusted publisher" | The four values on PyPI (owner, repo, workflow `publish.yml`, environment `pypi`) don't match exactly. Fix them on PyPI and re-run the failed job. |
+| Release was published as a draft | Drafts don't trigger the workflow. Publish the draft. |
+| Re-run after a PyPI-side fix | Actions → the failed run → Re-run failed jobs (no new release needed). |
 
----
-
-## Updating the package
-
-PyPI never allows the same version twice. Always bump version before uploading.
-
-```bash
-# 1. Bump version in pyproject.toml
-sed -i 's/version = "OLD"/version = "NEW"/' ~/psiwatch/pyproject.toml
-
-# 2. Bump version in __init__.py
-sed -i 's/__version__ = "OLD"/__version__ = "NEW"/' ~/psiwatch/src/psiwatch/__init__.py
-
-# 3. Bump version in upload.py
-sed -i "s/VERSION = 'OLD'/VERSION = 'NEW'/" ~/upload.py
-
-# 4. Clean old build files
-rm -rf ~/psiwatch/dist
-
-# 5. Rebuild
-cd ~/psiwatch && python -m build
-
-# 6. Upload
-python3 ~/upload.py
-```
+To delete a bad release and tag: `gh release delete vX.Y.Z --cleanup-tag --yes`
+(or delete both on the GitHub Releases page).
 
 ---
 
@@ -456,6 +408,9 @@ CI runs this automatically on every push/PR across Python 3.8–3.13.
 ---
 
 ## Errors Faced & Solutions
+
+> These errors come from the old manual upload method (`twine` / `upload.py`),
+> which is no longer used for releases. Kept for history.
 
 ### Error 1 — nh3 build failure (Rust not found)
 
@@ -614,27 +569,15 @@ pip install requests --break-system-packages
 
 ## Quick Reference
 
-### First time publish
+### Every release
 
 ```bash
-cd ~/psiwatch
-pip install build --no-build-isolation --break-system-packages
-pip install requests --break-system-packages
-python -m build
-python3 ~/upload.py
-```
-
-### Every update
-
-```bash
-# Bump version in all 3 places
-sed -i 's/version = "X.X.X"/version = "Y.Y.Y"/' ~/psiwatch/pyproject.toml
-sed -i 's/__version__ = "X.X.X"/__version__ = "Y.Y.Y"/' ~/psiwatch/src/psiwatch/__init__.py
-sed -i "s/VERSION = 'X.X.X'/VERSION = 'Y.Y.Y'/" ~/upload.py
-
-rm -rf ~/psiwatch/dist
-cd ~/psiwatch && python -m build
-python3 ~/upload.py
+# 1. bump version in pyproject.toml and src/psiwatch/__init__.py
+# 2. add CHANGELOG.md + whatsnew.py entries
+PYTHONPATH=src python -m pytest -q
+git add -A && git commit -m "vX.Y.Z" && git push origin main
+# 3. GitHub -> Releases -> new release, tag vX.Y.Z -> Publish
+#    (GitHub Actions tests, builds and uploads to PyPI)
 ```
 
 ### Run tests
@@ -657,10 +600,10 @@ ls ~/storage/shared/Download/   # after termux-setup-storage
 
 ## Key Lessons
 
-1. **twine doesn't work on Termux** — use a custom requests-based upload script
+1. **Releases go through GitHub Actions** — Trusted Publishing, no API token, no `twine`
 2. **PyPI needs plain markdown** — no HTML tags in README
-3. **Bump version in 3 places** — pyproject.toml, `__init__.py`, upload.py
-4. **Always clean dist/ before rebuilding** — old files cause version conflicts
+3. **Bump version in 2 places** — pyproject.toml and `__init__.py`; the release tag must be `v` + that version
+4. **PyPI never accepts the same version twice** — a failed or wrong release needs a new version number
 5. **Storage permission in Termux is separate** — run `termux-setup-storage` and allow in settings
 6. **Build everything in Termux home** (`~/`) — no storage permission issues
 7. **`psiwatch update` works on Termux** — uses `sys.executable` so it upgrades the right Python env

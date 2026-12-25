@@ -1,0 +1,82 @@
+name: Publish to PyPI
+
+# Runs when a GitHub Release is published (not for drafts).
+# Tests -> build -> publish. Publishing uses PyPI Trusted Publishing (OIDC),
+# so no API token is stored anywhere.
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: pytest (Python ${{ matrix.python-version }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: true
+      matrix:
+        python-version: ["3.8", "3.9", "3.10", "3.11", "3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Install test tools
+        run: python -m pip install pytest matplotlib
+      - name: Run tests
+        # Same as ci.yml: run straight from src/ so old setuptools on 3.8
+        # never has to build the package.
+        run: PYTHONPATH=src python -m pytest -q
+
+  build:
+    name: build sdist + wheel
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Release tag must match the package version
+        env:
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          python - <<'PY'
+          import os, re, tomllib
+          tag = os.environ["RELEASE_TAG"]
+          py = tomllib.load(open("pyproject.toml", "rb"))["project"]["version"]
+          init = re.search(r'__version__\s*=\s*"([^"]+)"',
+                           open("src/psiwatch/__init__.py").read()).group(1)
+          assert py == init, f"version mismatch: pyproject={py} __init__={init}"
+          assert tag == f"v{py}", f"release tag {tag!r} does not match package version v{py}"
+          print(f"tag {tag} matches version {py}")
+          PY
+      - name: Build sdist and wheel
+        run: |
+          python -m pip install build twine
+          python -m build
+          twine check dist/*
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist/
+          if-no-files-found: error
+
+  publish:
+    name: upload to PyPI
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/p/psiwatch
+    permissions:
+      id-token: write   # required for Trusted Publishing; only this job gets it
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist/
+      - name: Publish to PyPI
+        uses: pypa/gh-action-pypi-publish@release/v1
