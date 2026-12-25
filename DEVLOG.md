@@ -383,6 +383,7 @@ gh release create vX.Y.Z --target main --title vX.Y.Z --notes-file notes.md
 
 | Symptom | Cause / fix |
 |---|---|
+| `test` fails at "Run actions/setup-python" with `version '3.8' ... was not found for Ubuntu 26.04` | `ubuntu-latest` has no prebuilt Python 3.8/3.9. The test jobs in `ci.yml` and `publish.yml` are pinned to `ubuntu-22.04`. If GitHub retires that image, drop 3.8/3.9 from the matrix (and `requires-python`) or move to a newer image. |
 | `test` fails | Fix the code, push, then delete the release and tag and publish again. Nothing was uploaded. |
 | `release tag 'vX' does not match package version` | Tag and version differ. Delete the release and tag, fix the version or tag name, release again. |
 | `File already exists` on upload | PyPI never accepts a version twice. Bump to a new version and release again. |

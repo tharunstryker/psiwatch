@@ -7,7 +7,9 @@ on:
 jobs:
   test:
     name: pytest (Python ${{ matrix.python-version }})
-    runs-on: ubuntu-latest
+    # Pinned: "ubuntu-latest" moved to Ubuntu 26.04, which has no prebuilt
+    # Python 3.8 / 3.9 for actions/setup-python. 22.04 has all of 3.8-3.13.
+    runs-on: ubuntu-22.04
     strategy:
       fail-fast: false
       matrix:
