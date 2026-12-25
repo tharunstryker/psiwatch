@@ -140,6 +140,10 @@ psiwatch compare samples/train.csv samples/new.csv
 
 ## What's New
 
+### 0.16.4 — author name updated
+
+Author and license name is now Kairo. No functional changes.
+
 ### 0.16.3 — model-aware checks say when they skip
 
 `model="knn"` now reports in the warnings when its neighbour-distance check is skipped (needs at least 20 baseline and 10 new numeric rows), instead of staying silent.
@@ -920,4 +924,4 @@ No pip conflicts. No install failures. If Python runs, psiwatch runs.
 
 ## License
 
-MIT © 2026 Tharun
+MIT © 2026 Kairo

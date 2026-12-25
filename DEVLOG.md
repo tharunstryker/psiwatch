@@ -2,7 +2,7 @@
 
 How I built and published a Python package — with every error I hit and how I fixed it.
 
-**Author:** Tharun (TharunStryker)
+**Author:** Kairo
 **Course:** B.Tech AI & Data Science
 **Published:** https://pypi.org/project/psiwatch
 **GitHub:** https://github.com/tharunstryker/psiwatch
@@ -667,7 +667,7 @@ ls ~/storage/shared/Download/   # after termux-setup-storage
 
 ---
 
-*MIT © 2026 Tharun*
+*MIT © 2026 Kairo*
 v0.15.0 → New module text.py: free-text column drift, pure Python, zero dependencies.
            Free-text columns (non-numeric, several words/value, mostly unique values) are
            auto-detected by loader.detect_type() -> "text" and analysed by analyze_text()

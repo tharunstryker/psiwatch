@@ -10,6 +10,13 @@ test fails if the current version is missing from either.
 CHANGELOG_URL = "https://github.com/tharunstryker/psiwatch/blob/main/CHANGELOG.md"
 
 NOTES = {
+    "0.16.4": {
+        "title": "Author name updated",
+        "items": [
+            "Author and license name is now Kairo (package metadata, LICENSE, README).",
+            "No functional changes.",
+        ],
+    },
     "0.16.3": {
         "title": "Model-aware checks say when they skip",
         "items": [

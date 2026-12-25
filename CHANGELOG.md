@@ -2,6 +2,9 @@
 
 All notable changes to psiwatch, newest first. Installed psiwatch shows the highlights of your version with `psiwatch version`.
 
+## v0.16.4
+- **Housekeeping:** the author and license name is now **Kairo** (package metadata, `LICENSE`, README, DEVLOG). No functional changes.
+
 ## v0.16.3
 - **Fixed: `model="knn"` skipped its neighbour-distance check silently on small data.** The check needs at least 20 baseline and 10 new rows that are numeric in every numeric column; with fewer (or no numeric columns) it did nothing and the report gave no hint, so a short file looked like "KNN checked, nothing found". The report now says it was skipped and why.
 - **Changed:** notes from the model-aware checks (a skipped check, `scores=` ignored for a non-logistic model, the large-training-set scan-cost note for KNN) are now added to the result's `warnings`, so they show in terminal, HTML and JSON reports. They were previously only in `result["model"]["notes"]`.

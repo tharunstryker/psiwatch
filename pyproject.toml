@@ -4,9 +4,9 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "psiwatch"
-version = "0.16.3"
+version = "0.16.4"
 description = "A zero-dependency Python library and CLI for detecting dataset drift in ML pipelines."
-authors = [{ name = "tharunstryker", email = "tharunstryker@gmail.com" }]
+authors = [{ name = "Kairo", email = "tharunstryker@gmail.com" }]
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.8"
